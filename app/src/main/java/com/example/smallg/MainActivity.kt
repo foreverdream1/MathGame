@@ -56,6 +56,18 @@ fun MyNavigation(modifier: Modifier) {
                 SecondPage(navController=navController, category = it)
             }
         }
+        composable (
+            route = "ResultPage/{score}",
+            arguments = listOf(
+                navArgument ("score"){type= NavType.IntType  }
+            )
+        ){
+            val userScore=it.arguments?.getInt("score")
+
+            userScore?.let{
+                ResultPage(navController=navController, score= it)
+            }
+        }
     }
 
 }

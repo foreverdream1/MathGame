@@ -1,5 +1,6 @@
 package com.example.smallg
 
+import android.os.CountDownTimer
 import android.util.Log
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.google.accompanist.systemuicontroller.rememberSystemUiController
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -61,8 +63,32 @@ fun SecondPage(navController: NavController, category: String) {
     val isEnabled = remember {
         mutableStateOf(true)
     }
+    val isNextEnabled=remember {
+        mutableStateOf(false)
+    }
     val correctAnswer = remember {
         mutableStateOf(0)
+    }
+
+    val totalTimeInmillis=remember {
+        mutableStateOf(30000L)
+    }
+    val timer=remember {
+        mutableStateOf(
+            object :CountDownTimer(totalTimeInmillis.value,1000){
+                override fun onFinish() {
+                    cancel()
+                    myQuestion.value="抱歉，时间到了"
+                    life.value-=1
+                    isEnabled.value=false
+                    isNextEnabled.value=true
+                }
+
+                override fun onTick(p0: Long) {
+                    remainingTimeText.value=String.format(Locale.getDefault(),"%02d",p0/1000)
+                }
+            }.start()//启动计时器
+        )
     }
     val myContent = LocalContext.current
 
@@ -147,14 +173,15 @@ fun SecondPage(navController: NavController, category: String) {
                 ButtonOkNext(
                     buttonText = "提交",
                     myOnclick = {
-
+                        isNextEnabled.value=true
                         if (myAnswer.value.isEmpty()) {
                             Toast.makeText(
                                 myContent,
-                                "请输入答案或点击下一题按钮",
+                                "请输入答案",
                                 Toast.LENGTH_SHORT
                             ).show()
                         } else {
+                            timer.value.cancel()
                             isEnabled.value = false
                             if (correctAnswer.value == myAnswer.value.toInt()) {
                                 score.value += 10
@@ -172,10 +199,31 @@ fun SecondPage(navController: NavController, category: String) {
                 ButtonOkNext(
                     buttonText = "下一题",
                     myOnclick = {
-                        isEnabled.value = true
+                        isNextEnabled.value=false
+
+                        timer.value.cancel()
+                        timer.value.start()
+
+                        if(life.value==0){
+                            Toast.makeText(myContent, "游戏结束,你G了", Toast.LENGTH_SHORT).show()
+                            isNextEnabled.value=false
+                            navController.navigate("ResultPage/${score.value}"){
+                                popUpTo("FirstPage"){
+                                    inclusive=false//将第二个页面的结果发送到第三个页面，把第二个页面移除
+                                }
+                            }
+
+                        }
+                        else{
+                            val newResultList=generateQuestion(category)
+                            myQuestion.value=newResultList[0].toString()
+                            correctAnswer.value=newResultList[1].toString().toInt()
+                            myAnswer.value=""
+                            isEnabled.value = true
+                        }
 
                     },
-                    isEnabled = true
+                    isEnabled = isNextEnabled.value
                 )
             }
         }
